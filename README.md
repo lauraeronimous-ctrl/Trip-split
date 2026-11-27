@@ -13,7 +13,9 @@ One file, `index.html`, with a Supabase backend.
 
 The same `index.html` is wrapped as a native iPhone app with Capacitor. In the app it adds the native camera for receipt scans, the iOS share sheet for invites and haptic taps. The web version on GitHub Pages works as before.
 
-You need a Mac with Xcode and an Apple Developer account ($99/year).
+**No Mac needed:** the Actions tab has a "Build iPhone app" workflow that builds on GitHub's Macs and uploads to TestFlight. It needs these repo secrets: `APPLE_TEAM_ID`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_P8` (App Store Connect API key, Admin role).
+
+Or build locally on a Mac with Xcode (needs ~40GB free) and an Apple Developer account ($99/year).
 
 ```
 npm install
