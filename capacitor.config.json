@@ -1,6 +1,6 @@
 {
-  "appId": "com.lauraeronimous.tripsplit",
-  "appName": "Trip Split",
+  "appId": "com.lauraeronimous.mezzo",
+  "appName": "Mezzo",
   "webDir": "www",
   "ios": {
     "contentInset": "never",

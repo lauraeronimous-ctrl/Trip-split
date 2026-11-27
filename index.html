@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trip Split</title>
+<title>Mezzo</title>
 <meta name="theme-color" content="#c4ad97">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Trip Split">
+<meta name="apple-mobile-web-app-title" content="Mezzo">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -142,6 +142,10 @@ h2 + .item, .list > .item:first-child{border-top:0;padding-top:4px}
 .sum-row.total{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}
 .muted{color:var(--muted);font-size:12px}
 .warn-text{color:var(--red);font-size:12px}
+.showin{display:flex;align-items:center;gap:10px;margin-top:18px}
+.showin span{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.showin .seg{flex:1}
+.showin .seg button{min-width:0;padding:7px 4px;font-size:12px}
 @media (max-width:420px){h1{font-size:34px}.big{font-size:66px}.stat b{font-size:19px}}
 </style>
 </head>
@@ -174,7 +178,8 @@ function rpc(fn, args){
       return j;
     }); });
 }
-var STORE = 'tripsplit.trips';
+var STORE = 'mezzo.trips';
+try{ if(!localStorage.getItem(STORE) && localStorage.getItem('tripsplit.trips')) localStorage.setItem(STORE, localStorage.getItem('tripsplit.trips')); }catch(e){}
 function myTrips(){ try{ return JSON.parse(localStorage.getItem(STORE)) || []; }catch(e){ return []; } }
 function saveTrips(list){ try{ localStorage.setItem(STORE, JSON.stringify(list)); }catch(e){} }
 function rememberTrip(c, name){
@@ -208,6 +213,83 @@ function copyText(txt, okMsg){
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(function(){ toast(okMsg||'Copied'); }, function(){ toast('Long-press to copy'); });
   } else { toast('Long-press to copy'); }
+}
+
+// ---------- currencies ----------
+// Everything is saved in US dollars. A foreign expense remembers what it was in its description, like "Dinner [[EUR:45.00]]".
+var CURS = ['USD','EUR','MXN'];
+var SYM = {USD:'$', EUR:'€', MXN:'MX$'};
+var RATES = {USD:1, EUR:0.91449, MXN:19.7}, RATES_DATE = '', RATES_LIVE = false; // units per 1 USD
+(function(){ try{ var r = JSON.parse(localStorage.getItem('mezzo.rates')); if(r && r.rates){ RATES.EUR=r.rates.EUR; RATES.MXN=r.rates.MXN; RATES_DATE=r.date; } }catch(e){} })();
+function loadRates(){
+  return fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,MXN').then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.rates || !j.rates.EUR || !j.rates.MXN) return;
+    RATES.EUR=j.rates.EUR; RATES.MXN=j.rates.MXN; RATES_DATE=j.date; RATES_LIVE=true;
+    try{ localStorage.setItem('mezzo.rates', JSON.stringify({rates:j.rates, date:j.date})); }catch(e){}
+  }).catch(function(){});
+}
+function fmtc(n, cur){ cur = cur||'USD'; n = Math.round(n*100)/100;
+  return (n<0?'-':'')+SYM[cur]+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+var viewCur = (function(){ try{ return localStorage.getItem('mezzo.viewcur') || 'USD'; }catch(e){ return 'USD'; } })();
+function mv(usd){ return fmtc(usd*RATES[viewCur], viewCur); } // show a dollar amount in the chosen currency
+function toUsdCents(localCents, cur){ return cur==='USD' ? localCents : Math.round(localCents / RATES[cur]); }
+// convert per-person shares (local cents) so they still add up exactly to the dollar total
+function sharesToUsd(localShares, cur, usdTotal){
+  var out = {}, sum = 0, ids = Object.keys(localShares);
+  ids.forEach(function(id){ out[id] = toUsdCents(localShares[id], cur); sum += out[id]; });
+  var diff = usdTotal - sum, order = ids.slice().sort(function(a,b){ return localShares[b]-localShares[a]; }), k = 0;
+  while(diff !== 0 && order.length){ var step = diff>0?1:-1; out[order[k % order.length]] += step; diff -= step; k++; }
+  ids.forEach(function(id){ out[id] = out[id]/100; });
+  return out;
+}
+function tagDesc(desc, cur, localCents){ return cur==='USD' ? desc : desc+' [['+cur+':'+(localCents/100).toFixed(2)+']]'; }
+function splitDesc(d){
+  var m = String(d||'').match(/\s*\[\[([A-Z]{3}):([\d.]+)\]\]$/);
+  return m ? {text:d.slice(0, m.index), cur:m[1], local:parseFloat(m[2])} : {text:d, cur:null, local:null};
+}
+function rateLine(cur){ return cur==='USD' ? '' : '1 '+cur+' = '+fmtc(1/RATES[cur],'USD')+(RATES_DATE ? ' · rate from '+RATES_DATE : ''); }
+function convHint(n, cur){ return (n ? fmtc(n, cur)+' ≈ '+fmtc(n/RATES[cur], 'USD')+' · ' : '')+rateLine(cur); }
+function curSeg(id, on){ return '<div class="seg" id="'+id+'">'+CURS.map(function(c){ return '<button data-c="'+c+'" class="'+(on===c?'on':'')+'">'+c+'</button>'; }).join('')+'</div>'; }
+
+// ---------- trip summary export ----------
+function summaryText(c){
+  var M = data.members, L = [];
+  L.push(data.trip.name+' — trip summary');
+  L.push(M.map(function(m){ return m.name; }).join(', ')+' · '+data.expenses.length+' expenses');
+  L.push(''); L.push('Total: '+money(c.total)+(viewCur!=='USD' ? ' ('+mv(c.total)+')' : ''));
+  M.forEach(function(m){ L.push('• '+m.name+' paid '+money((c.paid[m.id]||0)/100)+', share '+money((c.share[m.id]||0)/100)); });
+  L.push('');
+  if(!c.debts.length) L.push('All square — nobody owes anybody.');
+  else c.debts.forEach(function(d){ L.push(mname(d.from)+' owes '+mname(d.to)+' '+money(d.amount)+(viewCur!=='USD' ? ' ('+mv(d.amount)+')' : '')); });
+  L.push(''); L.push('Expenses:');
+  data.expenses.slice().reverse().forEach(function(e){ var s = splitDesc(e.description);
+    L.push('– '+s.text+': '+money(e.amount)+(s.cur ? ' ('+fmtc(s.local, s.cur)+')' : '')+' · '+mname(e.paid_by)+' paid'+(e.spent_on ? ' · '+e.spent_on : '')); });
+  if(data.settlements.length){ L.push(''); L.push('Paid back:');
+    data.settlements.forEach(function(s){ L.push('– '+mname(s.from)+' → '+mname(s.to)+' '+money(s.amount)); }); }
+  L.push(''); L.push('Made with Mezzo');
+  return L.join('\n');
+}
+function summaryCsv(){
+  var M = data.members;
+  function q(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  var head = ['Date','Description','Category','Paid by','Amount (USD)','Original amount','Original currency'].concat(M.map(function(m){ return m.name+' share (USD)'; }));
+  var rows = data.expenses.slice().reverse().map(function(e){ var s = splitDesc(e.description);
+    return [e.spent_on || (e.created_at||'').slice(0,10), s.text, e.category, mname(e.paid_by), e.amount.toFixed(2), s.cur ? s.local.toFixed(2) : '', s.cur || ''].concat(M.map(function(m){ return e.shares && e.shares[m.id] != null ? Number(e.shares[m.id]).toFixed(2) : ''; })); });
+  data.settlements.forEach(function(s){ rows.push([(s.created_at||'').slice(0,10), mname(s.from)+' paid back '+mname(s.to), 'Payback', mname(s.from), Number(s.amount).toFixed(2), '', ''].concat(M.map(function(){ return ''; }))); });
+  return [head].concat(rows).map(function(r){ return r.map(q).join(','); }).join('\n');
+}
+function shareSummary(c){
+  var txt = summaryText(c);
+  if(PLUG.Share){ PLUG.Share.share({title:data.trip.name+' summary', text:txt, dialogTitle:'Share summary'}).catch(function(){}); }
+  else if(navigator.share){ navigator.share({title:data.trip.name+' summary', text:txt}).catch(function(){}); }
+  else copyText(txt, 'Summary copied');
+}
+function downloadCsv(){
+  var csv = summaryCsv(), name = (data.trip.name||'trip').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()+'-mezzo.csv';
+  var file = typeof File==='function' ? new File([csv], name, {type:'text/csv'}) : null;
+  if(file && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){ navigator.share({files:[file], title:name}).catch(function(){}); return; }
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 // ---------- math ----------
@@ -247,7 +329,7 @@ function renderHome(){
   var list = myTrips();
   var standalone = NATIVE || window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   app.innerHTML =
-    '<div class="topbar"><div class="eyebrow">Trip split</div><button class="newbtn" id="go-new">+ New trip</button></div>'+
+    '<div class="topbar"><div class="eyebrow">Mezzo</div><button class="newbtn" id="go-new">+ New trip</button></div>'+
     '<h1>Your trips</h1><p class="lede">Split costs with friends. No accounts — just share the link.</p>'+
     '<div class="card">'+(list.length ? '<div class="list">'+list.map(function(t){
       return '<div class="trip" data-code="'+esc(t.code)+'"><div class="meta"><div class="tn">'+esc(t.name)+'</div></div><div class="arrow">›</div></div>';
@@ -316,7 +398,7 @@ function act(fn, args, okMsg){
 
 function newForm(){
   var all = {}; data.members.forEach(function(m){ all[m.id]=true; });
-  return {paid: data.members[0] && data.members[0].id, mode:'equal', who: all, custom:{}, cat:CATS[0], desc:'', amt:'', date:''};
+  return {paid: data.members[0] && data.members[0].id, mode:'equal', who: all, custom:{}, cat:CATS[0], desc:'', amt:'', date:'', cur:'USD'};
 }
 
 function nextCard(c){
@@ -327,12 +409,12 @@ function nextCard(c){
   var line;
   if(!data.expenses.length) line = 'Anyone can start — the app will keep track of turns from here.';
   else if(behind < 100) line = 'You’re even, so it’s anyone’s turn. '+esc(mname(next.id))+' has paid the least overall.';
-  else if(M.length===2) line = esc(mname(next.id))+' is '+money(behind/100)+' behind. Grabbing the next bill evens things out — no need to pay '+esc(mname(ahead.id))+' back.';
-  else line = esc(mname(next.id))+' is the furthest behind ('+money(behind/100)+'). Putting their card down next is the quickest way back to even.';
+  else if(M.length===2) line = esc(mname(next.id))+' is '+mv(behind/100)+' behind. Grabbing the next bill evens things out — no need to pay '+esc(mname(ahead.id))+' back.';
+  else line = esc(mname(next.id))+' is the furthest behind ('+mv(behind/100)+'). Putting their card down next is the quickest way back to even.';
   var hint = '';
   if(behind >= 100 && data.expenses.length){
     var even = Math.round(behind*M.length/(M.length-1));
-    hint = '<div class="next-hint">A shared bill around <b>'+money(even/100)+'</b> on '+esc(mname(next.id))+'’s card would make you square.</div>';
+    hint = '<div class="next-hint">A shared bill around <b>'+mv(even/100)+'</b> on '+esc(mname(next.id))+'’s card would make you square.</div>';
   }
   return '<div class="card next"><div class="next-row">'+dot(next.id)+'<div><div class="eyebrow">Whose card next?</div><div class="next-name">'+esc(mname(next.id))+'</div></div></div>'+
     '<div class="next-line">'+line+'</div>'+hint+'</div>';
@@ -350,26 +432,26 @@ function renderTrip(){
     hero = '<div class="verdict"><div class="big">'+(data.expenses.length?'All square':'$0.00')+'</div><div class="who">'+(data.expenses.length?'Nobody owes anybody':'Add your first expense below')+'</div></div>';
   } else if(c.debts.length===1){
     var d0=c.debts[0];
-    hero = '<div class="verdict"><div class="big">'+money(d0.amount)+'</div><div class="who"><b style="color:'+tint(d0.from)+'">'+esc(mname(d0.from))+'</b> owes <b style="color:'+tint(d0.to)+'">'+esc(mname(d0.to))+'</b></div>'+
+    hero = '<div class="verdict"><div class="big">'+mv(d0.amount)+'</div><div class="who"><b style="color:'+tint(d0.from)+'">'+esc(mname(d0.from))+'</b> owes <b style="color:'+tint(d0.to)+'">'+esc(mname(d0.to))+'</b></div>'+
       '<button class="pill" style="margin-top:16px" data-settle="0">Mark as paid back</button></div>';
   } else {
     hero = '<h2>Who owes who</h2><div class="debts">'+c.debts.map(function(d,i){
-      return '<div class="debt"><div><b style="font-weight:500;color:'+tint(d.from)+'">'+esc(mname(d.from))+'</b> <span style="color:var(--muted)">→</span> <b style="font-weight:500;color:'+tint(d.to)+'">'+esc(mname(d.to))+'</b><div class="amt">'+money(d.amount)+'</div></div><button class="pill" data-settle="'+i+'">Paid back</button></div>';
+      return '<div class="debt"><div><b style="font-weight:500;color:'+tint(d.from)+'">'+esc(mname(d.from))+'</b> <span style="color:var(--muted)">→</span> <b style="font-weight:500;color:'+tint(d.to)+'">'+esc(mname(d.to))+'</b><div class="amt">'+mv(d.amount)+'</div></div><button class="pill" data-settle="'+i+'">Paid back</button></div>';
     }).join('')+'</div>';
   }
-  var stats = '<div class="grid"><div class="stat"><b>'+money(c.total)+'</b><span>Trip total</span></div>'+
-    M.map(function(m){ return '<div class="stat"><b style="color:'+tint(m.id)+'">'+money((c.paid[m.id]||0)/100)+'</b><span>'+esc(m.name)+' paid<br>share '+money((c.share[m.id]||0)/100)+'</span></div>'; }).join('')+'</div>';
+  var stats = '<div class="grid"><div class="stat"><b>'+mv(c.total)+'</b><span>Trip total</span></div>'+
+    M.map(function(m){ return '<div class="stat"><b style="color:'+tint(m.id)+'">'+mv((c.paid[m.id]||0)/100)+'</b><span>'+esc(m.name)+' paid<br>share '+mv((c.share[m.id]||0)/100)+'</span></div>'; }).join('')+'</div>';
 
   var amtNum = parseFloat(form.amt)||0;
   var splitUI;
   if(form.mode==='equal'){
     var sel = M.filter(function(m){ return form.who[m.id]; });
     splitUI = '<div class="chips" id="who">'+M.map(function(m){ return '<button class="chip'+(form.who[m.id]?' on':'')+'" data-id="'+m.id+'">'+esc(m.name)+'</button>'; }).join('')+'</div>'+
-      '<div class="hint">'+(sel.length && amtNum ? money(amtNum/sel.length)+' each' : 'Tap to choose who it’s for')+'</div>';
+      '<div class="hint">'+(sel.length && amtNum ? fmtc(amtNum/sel.length, form.cur)+' each' : 'Tap to choose who it’s for')+'</div>';
   } else {
     var sum = 0; M.forEach(function(m){ sum += parseFloat(form.custom[m.id])||0; });
     splitUI = M.map(function(m){ return '<div class="custom-row"><span>'+esc(m.name)+'</span><input class="cust" data-id="'+m.id+'" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(form.custom[m.id]||'')+'"></div>'; }).join('')+
-      '<div class="hint" id="custhint">'+money(sum)+' of '+money(amtNum)+' assigned</div>';
+      '<div class="hint" id="custhint">'+fmtc(sum, form.cur)+' of '+fmtc(amtNum, form.cur)+' assigned</div>';
   }
 
   var catNames = Object.keys(c.cats).sort(function(a,b){ return c.cats[b]-c.cats[a]; });
@@ -382,7 +464,8 @@ function renderTrip(){
     else if(ids.length===1) forTxt = 'For '+mname(ids[0]);
     else forTxt = 'Split '+ids.map(function(id){ return mname(id)+' '+money(e.shares[id]); }).join(' · ');
     var del = pendingDel===e.id ? '<button class="x confirm" data-del="'+e.id+'">Delete</button>' : '<button class="x" data-ask="'+e.id+'" aria-label="Delete">×</button>';
-    return '<div class="item">'+dot(e.paid_by)+'<div class="meta"><div class="t">'+esc(e.description)+'</div><div class="s">'+esc(e.category)+' · '+esc(mname(e.paid_by))+' paid · '+esc(forTxt)+(e.spent_on?' · '+esc(e.spent_on):'')+'</div></div><div class="price">'+money(e.amount)+'</div>'+del+'</div>';
+    var sd = splitDesc(e.description);
+    return '<div class="item">'+dot(e.paid_by)+'<div class="meta"><div class="t">'+esc(sd.text)+'</div><div class="s">'+esc(e.category)+' · '+esc(mname(e.paid_by))+' paid · '+esc(forTxt)+(e.spent_on?' · '+esc(e.spent_on):'')+'</div></div><div class="price">'+money(e.amount)+(sd.cur ? '<div class="muted" style="font-weight:600">'+fmtc(sd.local, sd.cur)+'</div>' : '')+'</div>'+del+'</div>';
   }).join('');
   var setl = data.settlements.map(function(s){
     var del = pendingDel===s.id ? '<button class="x confirm" data-dels="'+s.id+'">Delete</button>' : '<button class="x" data-ask="'+s.id+'" aria-label="Delete">×</button>';
@@ -391,26 +474,29 @@ function renderTrip(){
 
   app.innerHTML =
     '<div class="topbar"><button class="back" id="back">‹ Trips</button><button class="pill" id="share-top">Share</button></div>'+
-    '<div class="eyebrow">Trip split</div><h1>'+esc(data.trip.name)+'</h1><p class="lede">'+M.map(function(m){return esc(m.name)}).join(' & ')+' · '+data.expenses.length+' expense'+(data.expenses.length===1?'':'s')+'</p>'+
-    '<div class="card">'+hero+stats+'</div>'+
+    '<div class="eyebrow">Mezzo</div><h1>'+esc(data.trip.name)+'</h1><p class="lede">'+M.map(function(m){return esc(m.name)}).join(' & ')+' · '+data.expenses.length+' expense'+(data.expenses.length===1?'':'s')+'</p>'+
+    '<div class="card">'+hero+stats+'<div class="showin"><span>Show in</span>'+curSeg('view-cur', viewCur)+'</div>'+(viewCur!=='USD' ? '<div class="hint" style="text-align:center">'+esc(rateLine(viewCur))+'</div>' : '')+'</div>'+
     nextCard(c)+
 
     (itz ? itemizeCard() :
     '<div class="card"><h2>Add expense</h2>'+
       '<div class="quick"><button class="pill" id="scan-btn">📷 Scan receipt</button><button class="pill" id="itz-btn">Itemize a bill</button><input type="file" id="scan-file" accept="image/*" class="hidden"></div>'+
       '<div class="full"><label>What was it?</label><input id="f-desc" placeholder="Airbnb, brunch, Uber…" value="'+esc(form.desc)+'"></div>'+
-      '<div class="row"><div><label>Amount ($)</label><input id="f-amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(form.amt)+'"></div>'+
+      '<div class="row"><div><label>Amount ('+SYM[form.cur]+')</label><input id="f-amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(form.amt)+'"></div>'+
       '<div><label>Category</label><select id="f-cat">'+CATS.map(function(x){ return '<option'+(x===form.cat?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div></div>'+
+      '<div class="full"><label>Currency</label>'+curSeg('f-cur', form.cur)+(form.cur!=='USD' ? '<div class="hint" id="f-conv">'+convHint(amtNum, form.cur)+'</div>' : '')+'</div>'+
       '<div class="full"><label>Who paid?</label><div class="seg" id="f-paid">'+M.map(function(m){ return '<button data-id="'+m.id+'" class="'+(form.paid===m.id?'on':'')+'">'+esc(m.name)+'</button>'; }).join('')+'</div></div>'+
       '<div class="full"><label>Split</label><div class="seg" id="f-mode" style="margin-bottom:10px"><button data-v="equal" class="'+(form.mode==='equal'?'on':'')+'">Evenly</button><button data-v="custom" class="'+(form.mode==='custom'?'on':'')+'">Custom amounts</button></div>'+splitUI+'</div>'+
       '<div class="full"><label>Date (optional)</label><input id="f-date" type="date" value="'+esc(form.date)+'"></div>'+
       '<button class="btn" id="f-add">Add expense</button><div class="status" id="st"></div></div>')+
 
-    (catNames.length ? '<div class="card"><h2>By category</h2><div class="cats">'+catNames.map(function(k){ return '<div class="bar"><div class="n">'+esc(k)+'</div><div class="track"><div class="fill" style="width:'+(c.cats[k]/maxC*100)+'%"></div></div><div class="v">'+money(c.cats[k]/100)+'</div></div>'; }).join('')+'</div></div>' : '')+
+    (catNames.length ? '<div class="card"><h2>By category</h2><div class="cats">'+catNames.map(function(k){ return '<div class="bar"><div class="n">'+esc(k)+'</div><div class="track"><div class="fill" style="width:'+(c.cats[k]/maxC*100)+'%"></div></div><div class="v">'+mv(c.cats[k]/100)+'</div></div>'; }).join('')+'</div></div>' : '')+
 
     '<div class="card"><h2>Expenses <small>newest first</small></h2>'+(items ? '<div class="list">'+items+'</div>' : '<div class="empty">Nothing yet — add the first one above.</div>')+'</div>'+
     (setl ? '<div class="card"><h2>Paybacks</h2><div class="list">'+setl+'</div></div>' : '')+
 
+    (data.expenses.length ? '<div class="card"><h2>Trip summary</h2><p class="install" style="margin:0 0 12px">Send everyone the totals, who owes who, and every expense.</p>'+
+      '<div class="quick" style="margin:0"><button class="pill" id="sum-share">Share summary</button><button class="pill" id="sum-csv">Download spreadsheet</button></div></div>' : '')+
     '<div class="card" id="share-card"><h2>Invite</h2><p class="install" style="margin:0 0 12px">Anyone with this link can view and add expenses — send it only to people on the trip.</p>'+
       '<div class="share"><code>'+esc(tripLink(code))+'</code><button class="pill" id="copy-link">Copy</button></div></div>'+
 
@@ -440,7 +526,7 @@ function newItz(items, extra){
   extra = extra || {};
   return {desc: extra.desc || '', paid: (form && form.paid) || (data.members[0]||{}).id, cat: 'Food & drinks', date: '',
     items: items || [{name:'', price:'', who:{}}], tax: extra.tax || '', tipMode: extra.tip ? 'custom' : '20', tipCustom: extra.tip || '',
-    extraSplit: 'prop', receiptTotal: extra.total || null, scanMsg: extra.scanMsg || ''};
+    extraSplit: 'prop', receiptTotal: extra.total || null, scanMsg: extra.scanMsg || '', cur: extra.cur || (form && form.cur) || 'USD'};
 }
 function itzCalc(){
   var M = data.members, sub = {}, subtotal = 0, unassigned = 0;
@@ -474,11 +560,12 @@ function itzCalc(){
 }
 function itemizeCard(){
   var M = data.members, k = itzCalc();
-  var tipBtns = [['15','15%'],['18','18%'],['20','20%'],['custom','$'],['none','None']];
+  var tipBtns = [['15','15%'],['18','18%'],['20','20%'],['custom',SYM[itz.cur]],['none','None']];
   return '<div class="card" id="itz-card"><h2>Itemized bill <button class="pill" id="itz-cancel">Cancel</button></h2>'+
     (itz.scanMsg ? '<div class="note">'+esc(itz.scanMsg)+'</div>' : '')+
     '<div class="row"><div><label>What was it?</label><input id="it-desc" placeholder="Dinner at…" value="'+esc(itz.desc)+'"></div>'+
     '<div><label>Category</label><select id="it-cat">'+CATS.map(function(x){ return '<option'+(x===itz.cat?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div></div>'+
+    '<div class="full"><label>Currency on the bill</label>'+curSeg('it-cur', itz.cur)+(itz.cur!=='USD' ? '<div class="hint">'+esc(rateLine(itz.cur))+'</div>' : '')+'</div>'+
     '<div class="full"><label>Who paid?</label><div class="seg" id="it-paid">'+M.map(function(m){ return '<button data-id="'+m.id+'" class="'+(itz.paid===m.id?'on':'')+'">'+esc(m.name)+'</button>'; }).join('')+'</div></div>'+
     '<label>Items — tap who had each one</label>'+
     '<div class="items">'+itz.items.map(function(it,i){
@@ -491,8 +578,8 @@ function itemizeCard(){
     }).join('')+'</div>'+
     '<div class="it-actions"><button class="btn text" id="it-add" style="width:auto;padding-left:0">+ Add item</button>'+
       (k.unassigned ? '<button class="btn text" id="it-rest" style="width:auto">Split the rest evenly</button>' : '')+'</div>'+
-    '<div class="row" style="margin-top:8px"><div><label>Tax ($)</label><input id="it-tax" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tax)+'"></div>'+
-      '<div class="'+(itz.tipMode==='custom'?'':'hidden')+'" id="it-tipwrap"><label>Tip ($)</label><input id="it-tip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tipCustom)+'"></div></div>'+
+    '<div class="row" style="margin-top:8px"><div><label>Tax ('+SYM[itz.cur]+')</label><input id="it-tax" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tax)+'"></div>'+
+      '<div class="'+(itz.tipMode==='custom'?'':'hidden')+'" id="it-tipwrap"><label>Tip ('+SYM[itz.cur]+')</label><input id="it-tip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tipCustom)+'"></div></div>'+
     '<div class="full"><label>Tip</label><div class="seg" id="it-tipmode">'+tipBtns.map(function(t){ return '<button data-v="'+t[0]+'" class="'+(itz.tipMode===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div></div>'+
     '<div class="full"><label>Split tax &amp; tip</label><div class="seg" id="it-xsplit"><button data-v="prop" class="'+(itz.extraSplit==='prop'?'on':'')+'">By what they ordered</button><button data-v="even" class="'+(itz.extraSplit==='even'?'on':'')+'">Evenly</button></div></div>'+
     '<div class="sum" id="it-sum">'+itzSummary(k)+'</div>'+
@@ -501,19 +588,20 @@ function itemizeCard(){
 function itzSummary(k){
   var M = data.members;
   var rows = M.filter(function(m){ return k.share[m.id] > 0; }).map(function(m){
-    return '<div class="sum-row"><span><b style="color:'+tint(m.id)+'">'+esc(m.name)+'</b> <span class="muted">items '+money(k.sub[m.id]/100)+'</span></span><span>'+money(k.share[m.id]/100)+'</span></div>';
+    return '<div class="sum-row"><span><b style="color:'+tint(m.id)+'">'+esc(m.name)+'</b> <span class="muted">items '+fmtc(k.sub[m.id]/100, itz.cur)+'</span></span><span>'+fmtc(k.share[m.id]/100, itz.cur)+'</span></div>';
   }).join('');
   return rows+
-    '<div class="sum-row muted"><span>Subtotal '+money(k.subtotal/100)+' · tax '+money(k.tax/100)+' · tip '+money(k.tip/100)+'</span></div>'+
-    '<div class="sum-row total"><span>Total</span><span>'+money(k.total/100)+'</span></div>'+
-    (k.unassigned ? '<div class="sum-row warn-text">'+money(k.unassigned/100)+' of items not assigned yet</div>' : '')+
-    (itz.receiptTotal && Math.abs(Math.round(itz.receiptTotal*100)-k.total) > 1 ? '<div class="sum-row muted">Receipt says '+money(itz.receiptTotal)+' — double-check the items</div>' : '');
+    '<div class="sum-row muted"><span>Subtotal '+fmtc(k.subtotal/100, itz.cur)+' · tax '+fmtc(k.tax/100, itz.cur)+' · tip '+fmtc(k.tip/100, itz.cur)+'</span></div>'+
+    '<div class="sum-row total"><span>Total</span><span>'+fmtc(k.total/100, itz.cur)+(itz.cur!=='USD' ? ' <span class="muted">≈ '+fmtc(k.total/100/RATES[itz.cur],'USD')+'</span>' : '')+'</span></div>'+
+    (k.unassigned ? '<div class="sum-row warn-text">'+fmtc(k.unassigned/100, itz.cur)+' of items not assigned yet</div>' : '')+
+    (itz.receiptTotal && Math.abs(Math.round(itz.receiptTotal*100)-k.total) > 1 ? '<div class="sum-row muted">Receipt says '+fmtc(itz.receiptTotal, itz.cur)+' — double-check the items</div>' : '');
 }
 function bindItemize(){
   function refreshSum(){ var s=$('it-sum'); if(s) s.innerHTML = itzSummary(itzCalc()); }
   $('itz-cancel').onclick=function(){ itz=null; renderTrip(); };
   $('it-desc').oninput=function(){ itz.desc=this.value; };
   $('it-cat').onchange=function(){ itz.cat=this.value; };
+  $('it-cur').onclick=function(e){ var c=e.target.dataset.c; if(!c) return; itz.cur=c; renderTrip(); };
   $('it-paid').onclick=function(e){ var id=e.target.dataset.id; if(!id) return; itz.paid=id; renderTrip(); };
   app.querySelectorAll('.it-name').forEach(function(inp){ inp.oninput=function(){ itz.items[+inp.dataset.i].name=inp.value; }; });
   app.querySelectorAll('.it-price').forEach(function(inp){ inp.oninput=function(){ itz.items[+inp.dataset.i].price=inp.value; refreshSum(); }; });
@@ -535,9 +623,10 @@ function bindItemize(){
     var k = itzCalc(), desc = itz.desc.trim() || 'Itemized bill';
     if(!k.subtotal) return status('Add at least one item with a price', true);
     if(k.unassigned) return status('Tap who had each item first', true);
-    var shares = {}; Object.keys(k.share).forEach(function(id){ if(k.share[id]>0) shares[id] = k.share[id]/100; });
+    var local = {}; Object.keys(k.share).forEach(function(id){ if(k.share[id]>0) local[id] = k.share[id]; });
+    var usd = toUsdCents(k.total, itz.cur), shares = sharesToUsd(local, itz.cur, usd);
     var btn=this; btn.disabled=true; status('Adding…');
-    rpc('add_expense', {p_code:code, p_description:desc, p_amount:k.total/100, p_category:itz.cat, p_paid_by:itz.paid, p_spent_on:itz.date||null, p_shares:shares})
+    rpc('add_expense', {p_code:code, p_description:tagDesc(desc, itz.cur, k.total), p_amount:usd/100, p_category:itz.cat, p_paid_by:itz.paid, p_spent_on:itz.date||null, p_shares:shares})
       .then(function(){ itz=null; toast('Itemized expense added'); return load(); })
       .catch(function(e){ btn.disabled=false; status(e.message, true); });
   };
@@ -574,11 +663,11 @@ function prepImage(file){
 function parseReceipt(text){
   var lines = text.split(/\n/).map(function(l){ return l.replace(/\s+/g,' ').trim(); }).filter(Boolean);
   var items = [], tax = 0, tip = 0, total = null, title = '';
-  var priceRe = /(-?\$?\s?\d{1,4}(?:[.,]\d{2}))\s*[A-Z]?$/;
+  var priceRe = /(-?[$€]?\s?\d{1,4}(?:[.,]\d{2}))\s*(?:€|EUR)?\s*[A-Z]?$/;
   lines.forEach(function(l, idx){
     var m = l.match(priceRe);
     if(!m){ if(!title && idx < 4 && /[a-z]{3,}/i.test(l) && !/\d{3}/.test(l)) title = l; return; }
-    var val = parseFloat(m[1].replace(/[$\s]/g,'').replace(',','.'));
+    var val = parseFloat(m[1].replace(/[$€\s]/g,'').replace(',','.'));
     var name = l.slice(0, m.index).replace(/^\d+\s*[xX@]?\s+/,'').replace(/[.\-_:*]+$/,'').trim();
     var low = l.toLowerCase();
     if(/sub\s*-?\s*total|subtl/.test(low)) return;
@@ -589,7 +678,8 @@ function parseReceipt(text){
     if(!name || !/[a-z]{2,}/i.test(name) || val <= 0 || val > 2000) return;
     items.push({name: name.slice(0,60), price: val.toFixed(2), who:{}});
   });
-  return {items:items, tax: tax ? tax.toFixed(2) : '', tip: tip ? tip.toFixed(2) : '', total: total, title: title};
+  var cur = /€|\bEUR\b|\bIVA\b.*€/i.test(text) ? 'EUR' : /\bMXN\b|\bM\.?N\.?\b|pesos/i.test(text) ? 'MXN' : null;
+  return {items:items, tax: tax ? tax.toFixed(2) : '', tip: tip ? tip.toFixed(2) : '', total: total, title: title, cur: cur};
 }
 function scanReceipt(file){
   itz = newItz(null, {scanMsg:'Reading your receipt… this takes a few seconds.'}); renderTrip();
@@ -604,8 +694,9 @@ function scanReceipt(file){
     var p = parseReceipt(res.data.text || '');
     itz.items = p.items.length ? p.items : [{name:'',price:'',who:{}}];
     itz.tax = p.tax; if(p.tip){ itz.tipMode='custom'; itz.tipCustom=p.tip; }
+    if(p.cur) itz.cur = p.cur;
     itz.receiptTotal = p.total; if(p.title && !itz.desc) itz.desc = p.title.slice(0,60);
-    itz.scanMsg = p.items.length ? 'Found '+p.items.length+' item'+(p.items.length===1?'':'s')+'. Check names and prices — scans aren’t perfect — then tap who had what.' : 'Couldn’t pick out items from that photo. Try a flatter, brighter shot, or type them in below.';
+    itz.scanMsg = p.items.length ? (p.cur ? 'Looks like '+p.cur+' — switch the currency below if not. ' : '')+'Found '+p.items.length+' item'+(p.items.length===1?'':'s')+'. Check names and prices — scans aren’t perfect — then tap who had what.' : 'Couldn’t pick out items from that photo. Try a flatter, brighter shot, or type them in below.';
     renderTrip();
   }).catch(function(e){ if(itz){ itz.scanMsg = e.message || 'Scan failed — type the items in below.'; renderTrip(); } });
 }
@@ -614,16 +705,20 @@ function bindTrip(c){
   $('back').onclick=function(){ view={name:'home'}; data=null; setUrl(null); render(); };
   function share(){
     var url = tripLink(code);
-    if(PLUG.Share){ PLUG.Share.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url, dialogTitle:'Invite to '+data.trip.name}).catch(function(){}); }
-    else if(navigator.share){ navigator.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url}).catch(function(){}); }
+    if(PLUG.Share){ PLUG.Share.share({title:data.trip.name, text:'Split '+data.trip.name+' on Mezzo', url:url, dialogTitle:'Invite to '+data.trip.name}).catch(function(){}); }
+    else if(navigator.share){ navigator.share({title:data.trip.name, text:'Split '+data.trip.name+' on Mezzo', url:url}).catch(function(){}); }
     else copyText(url, 'Link copied');
   }
   $('share-top').onclick=share;
   $('copy-link').onclick=function(){ copyText(tripLink(code), 'Link copied'); };
+  $('view-cur').onclick=function(e){ var v=e.target.dataset.c; if(!v) return; viewCur=v; try{ localStorage.setItem('mezzo.viewcur', v); }catch(er){} renderTrip(); };
+  var ss=$('sum-share'); if(ss) ss.onclick=function(){ shareSummary(c); };
+  var sc=$('sum-csv'); if(sc) sc.onclick=downloadCsv;
 
   if(itz) bindItemize(); else (function(){
   $('f-desc').oninput=function(){ form.desc=this.value; };
-  $('f-amt').oninput=function(){ form.amt=this.value; updateHint(); };
+  $('f-amt').oninput=function(){ form.amt=this.value; updateHint(); var cv=$('f-conv'); if(cv) cv.textContent=convHint(parseFloat(form.amt)||0, form.cur); };
+  $('f-cur').onclick=function(e){ var c=e.target.dataset.c; if(!c) return; form.cur=c; renderTrip(); };
   $('f-cat').onchange=function(){ form.cat=this.value; };
   $('f-date').onchange=function(){ form.date=this.value; };
   $('f-paid').onclick=function(e){ var id=e.target.dataset.id; if(!id) return; form.paid=id; renderTrip(); };
@@ -632,8 +727,8 @@ function bindTrip(c){
   app.querySelectorAll('.cust').forEach(function(inp){ inp.oninput=function(){ form.custom[inp.dataset.id]=inp.value; updateHint(); }; });
   function updateHint(){
     var amt=parseFloat(form.amt)||0;
-    if(form.mode==='custom'){ var s=0; data.members.forEach(function(m){ s+=parseFloat(form.custom[m.id])||0; }); var h=$('custhint'); if(h) h.textContent=money(s)+' of '+money(amt)+' assigned'; }
-    else { var n=data.members.filter(function(m){ return form.who[m.id]; }).length; var hint=app.querySelector('#who + .hint'); if(hint) hint.textContent = n && amt ? money(amt/n)+' each' : 'Tap to choose who it’s for'; }
+    if(form.mode==='custom'){ var s=0; data.members.forEach(function(m){ s+=parseFloat(form.custom[m.id])||0; }); var h=$('custhint'); if(h) h.textContent=fmtc(s, form.cur)+' of '+fmtc(amt, form.cur)+' assigned'; }
+    else { var n=data.members.filter(function(m){ return form.who[m.id]; }).length; var hint=app.querySelector('#who + .hint'); if(hint) hint.textContent = n && amt ? fmtc(amt/n, form.cur)+' each' : 'Tap to choose who it’s for'; }
   }
   $('f-add').onclick=function(){
     var desc=form.desc.trim(), amt=Math.round((parseFloat(form.amt)||0)*100);
@@ -644,14 +739,15 @@ function bindTrip(c){
       var ids=data.members.filter(function(m){ return form.who[m.id]; }).map(function(m){ return m.id; });
       if(!ids.length) return status('Pick who it’s for', true);
       var base=Math.floor(amt/ids.length), rem=amt-base*ids.length;
-      ids.forEach(function(id,i){ shares[id]=(base+(i<rem?1:0))/100; });
+      ids.forEach(function(id,i){ shares[id]=base+(i<rem?1:0); });
     } else {
-      var sum=0; data.members.forEach(function(m){ var v=Math.round((parseFloat(form.custom[m.id])||0)*100); if(v>0){ shares[m.id]=v/100; sum+=v; } });
-      if(sum!==amt) return status('Custom amounts need to add up to '+money(amt/100), true);
+      var sum=0; data.members.forEach(function(m){ var v=Math.round((parseFloat(form.custom[m.id])||0)*100); if(v>0){ shares[m.id]=v; sum+=v; } });
+      if(sum!==amt) return status('Custom amounts need to add up to '+fmtc(amt/100, form.cur), true);
     }
+    var usd=toUsdCents(amt, form.cur); shares=sharesToUsd(shares, form.cur, usd);
     var btn=this; btn.disabled=true; status('Adding…');
-    rpc('add_expense', {p_code:code, p_description:desc, p_amount:amt/100, p_category:form.cat, p_paid_by:form.paid, p_spent_on:form.date||null, p_shares:shares})
-      .then(function(){ var keep={paid:form.paid, cat:form.cat}; form=newForm(); form.paid=keep.paid; form.cat=keep.cat; toast('Expense added'); return load(); })
+    rpc('add_expense', {p_code:code, p_description:tagDesc(desc, form.cur, amt), p_amount:usd/100, p_category:form.cat, p_paid_by:form.paid, p_spent_on:form.date||null, p_shares:shares})
+      .then(function(){ var keep={paid:form.paid, cat:form.cat, cur:form.cur}; form=newForm(); form.paid=keep.paid; form.cat=keep.cat; form.cur=keep.cur; toast('Expense added'); return load(); })
       .catch(function(e){ btn.disabled=false; status(e.message, true); });
   };
   [$('f-desc'),$('f-amt')].forEach(function(el){ el.onkeydown=function(e){ if(e.key==='Enter') $('f-add').click(); }; });
@@ -691,6 +787,7 @@ document.addEventListener('visibilitychange', function(){ if(document.visibility
 // ---------- boot ----------
 var startCode = parseCode((location.search.match(/[?&]t=([a-z0-9]+)/i)||[])[1] || '');
 if(startCode) openTrip(startCode); else render();
+loadRates().then(function(){ if(view.name==='trip' && data) renderTrip(); });
 
 })();
 </script>

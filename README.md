@@ -1,9 +1,11 @@
-# Trip Split
+# Mezzo
 
 Split trip costs with friends. No accounts, just share the link.
 
 - Add expenses, split evenly or by custom amounts
 - Itemize a bill (with tax and tip), or scan a receipt
+- Add expenses in US dollars, euros or Mexican pesos (live exchange rates), and view totals in any of them
+- Share a trip summary or download it as a spreadsheet
 - See who owes who, and whose card should go down next
 - Install it on your phone: Safari → Share → Add to Home Screen
 
@@ -24,5 +26,5 @@ npm run ios        # copies index.html into the app and opens Xcode
 
 In Xcode: choose your team under Signing & Capabilities, then Product → Archive → Distribute to App Store Connect.
 
-- App ID: `com.lauraeronimous.tripsplit`
+- App ID: `com.lauraeronimous.mezzo`
 - Icon source: `assets/icon.png` (regenerate with `npx @capacitor/assets generate --ios`)

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Trip Split</string>
+        <string>Mezzo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,10 +67,10 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Trip Split uses the camera to scan receipts so you can split them by item.</string>
+	<string>Mezzo uses the camera to scan receipts so you can split them by item.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Trip Split lets you pick a receipt photo to split it by item.</string>
+	<string>Mezzo lets you pick a receipt photo to split it by item.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Trip Split saves receipt photos you take.</string>
+	<string>Mezzo saves receipt photos you take.</string>
 </dict>
 </plist>
