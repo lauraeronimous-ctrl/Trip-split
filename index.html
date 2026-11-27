@@ -165,7 +165,7 @@ function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function money(n){ n = Math.round(n*100)/100; return (n<0?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function cents(n){ return Math.round(n*100); }
-function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('show'); }, 2200); }
+function toast(msg){ if(/added|paid back|created/i.test(msg)) tap('success'); var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('show'); }, 2200); }
 function rpc(fn, args){
   return fetch(API+fn, {method:'POST', headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'}, body:JSON.stringify(args||{})})
     .then(function(r){ return r.text().then(function(txt){
@@ -182,7 +182,7 @@ function rememberTrip(c, name){
   list.unshift({code:c, name:name}); saveTrips(list);
 }
 function forgetTrip(c){ saveTrips(myTrips().filter(function(t){ return t.code !== c; })); }
-function tripLink(c){ return location.origin + location.pathname + '?t=' + c; }
+function tripLink(c){ return (NATIVE ? WEB_URL : location.origin + location.pathname) + '?t=' + c; }
 function memberIdx(id){ for(var i=0;i<data.members.length;i++){ if(data.members[i].id===id) return i; } return 0; }
 function mname(id){ var m = data.members[memberIdx(id)]; return m ? m.name : '?'; }
 function dot(id){ var i = memberIdx(id) % TINTS.length; return '<div class="dot" style="background:'+TINTS[i][0]+';color:'+TINTS[i][1]+'">'+esc(mname(id).charAt(0).toUpperCase())+'</div>'; }
@@ -192,7 +192,18 @@ function parseCode(s){
   var m = s.match(/[?&]t=([a-z0-9]+)/i); if(m) return m[1].toLowerCase();
   return s.replace(/[^a-z0-9]/gi,'').toLowerCase();
 }
-function setUrl(c){ try{ history.replaceState(null, '', c ? '?t='+c : location.pathname); }catch(e){} }
+function setUrl(c){ if(NATIVE) return; try{ history.replaceState(null, '', c ? '?t='+c : location.pathname); }catch(e){} }
+// ---------- native iPhone app (Capacitor) — the web version skips all of this ----------
+var CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+var PLUG = NATIVE ? (CAP.Plugins || {}) : {};
+var WEB_URL = 'https://lauraeronimous-ctrl.github.io/Trip-split/';
+function tap(kind){ try{ if(!PLUG.Haptics) return;
+  if(kind==='success') PLUG.Haptics.notification({type:'SUCCESS'}); else PLUG.Haptics.impact({style:'LIGHT'}); }catch(e){} }
+function nativePhoto(){
+  return PLUG.Camera.getPhoto({quality:85, resultType:'dataUrl', source:'PROMPT', correctOrientation:true,
+      promptLabelHeader:'Scan a receipt', promptLabelPhoto:'Choose from photos', promptLabelPicture:'Take a photo'})
+    .then(function(p){ return fetch(p.dataUrl).then(function(r){ return r.blob(); }); });
+}
 function copyText(txt, okMsg){
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(function(){ toast(okMsg||'Copied'); }, function(){ toast('Long-press to copy'); });
@@ -234,7 +245,7 @@ function render(){
 
 function renderHome(){
   var list = myTrips();
-  var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  var standalone = NATIVE || window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   app.innerHTML =
     '<div class="topbar"><div class="eyebrow">Trip split</div><button class="newbtn" id="go-new">+ New trip</button></div>'+
     '<h1>Your trips</h1><p class="lede">Split costs with friends. No accounts — just share the link.</p>'+
@@ -603,7 +614,8 @@ function bindTrip(c){
   $('back').onclick=function(){ view={name:'home'}; data=null; setUrl(null); render(); };
   function share(){
     var url = tripLink(code);
-    if(navigator.share){ navigator.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url}).catch(function(){}); }
+    if(PLUG.Share){ PLUG.Share.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url, dialogTitle:'Invite to '+data.trip.name}).catch(function(){}); }
+    else if(navigator.share){ navigator.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url}).catch(function(){}); }
     else copyText(url, 'Link copied');
   }
   $('share-top').onclick=share;
@@ -644,7 +656,10 @@ function bindTrip(c){
   };
   [$('f-desc'),$('f-amt')].forEach(function(el){ el.onkeydown=function(e){ if(e.key==='Enter') $('f-add').click(); }; });
   $('itz-btn').onclick=function(){ itz=newItz(); renderTrip(); };
-  $('scan-btn').onclick=function(){ $('scan-file').click(); };
+  $('scan-btn').onclick=function(){
+    if(!PLUG.Camera) return $('scan-file').click();
+    nativePhoto().then(scanReceipt).catch(function(e){ if(!/cancel/i.test(e && e.message || '')) toast('Couldn’t open the camera'); });
+  };
   $('scan-file').onchange=function(){ var f=this.files && this.files[0]; if(f) scanReceipt(f); };
   })();
 

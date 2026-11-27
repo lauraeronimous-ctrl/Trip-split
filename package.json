@@ -1,0 +1,21 @@
+{
+  "name": "trip-split",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Split trip costs with friends",
+  "scripts": {
+    "build": "mkdir -p www && cp index.html www/index.html",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/camera": "^8.2.7",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/share": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.6.3"
+  }
+}

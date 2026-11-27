@@ -1,0 +1,9 @@
+{
+  "appId": "com.lauraeronimous.tripsplit",
+  "appName": "Trip Split",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#b39c86"
+  }
+}
