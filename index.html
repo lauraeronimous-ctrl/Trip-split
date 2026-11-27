@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trip Split</title>
+<meta name="theme-color" content="#c4ad97">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trip Split">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --glass:rgba(255,250,244,.16);--glass-2:rgba(255,250,244,.24);--glass-line:rgba(255,255,255,.38);
+  --ink:#fff;--soft-ink:rgba(255,255,255,.78);--muted:rgba(255,255,255,.62);--line:rgba(255,255,255,.22);
+  --soft:rgba(255,250,244,.14);--mocha:#7d6550;--espresso:#3e3026;--red:#ffd9cf;
+  --r-card:30px;--r-ctl:16px;
+  --font:ui-rounded,'SF Pro Rounded','Nunito',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#b39c86}
+body{margin:0;color:var(--ink);font:500 15px/1.45 var(--font);-webkit-font-smoothing:antialiased;min-height:100vh}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;
+  background:
+    radial-gradient(120% 70% at 85% 8%, rgba(255,236,212,.75) 0%, rgba(255,236,212,0) 55%),
+    radial-gradient(90% 60% at 10% 100%, rgba(120,92,68,.55) 0%, rgba(120,92,68,0) 60%),
+    radial-gradient(60% 40% at 50% 62%, rgba(255,214,170,.28) 0%, rgba(255,214,170,0) 70%),
+    linear-gradient(170deg,#cdb7a1 0%,#bea68f 40%,#a88e77 75%,#97806b 100%)}
+.bg::before{content:'';position:absolute;inset:-20%;transform:rotate(-24deg);filter:blur(22px);opacity:.42;
+  background:repeating-linear-gradient(90deg, rgba(92,70,52,0) 0 70px, rgba(92,70,52,.55) 70px 92px, rgba(92,70,52,0) 92px 150px);
+  -webkit-mask:radial-gradient(70% 55% at 75% 35%, #000 0%, transparent 75%);mask:radial-gradient(70% 55% at 75% 35%, #000 0%, transparent 75%)}
+.bg::after{content:'';position:absolute;width:520px;height:520px;left:-160px;top:38%;filter:blur(30px);opacity:.35;
+  background:radial-gradient(closest-side, rgba(80,60,44,.7), rgba(80,60,44,0)),
+             conic-gradient(from 20deg, rgba(80,60,44,.6) 0 8deg, transparent 8deg 30deg, rgba(80,60,44,.5) 30deg 36deg, transparent 36deg 64deg, rgba(80,60,44,.55) 64deg 70deg, transparent 70deg 360deg);
+  border-radius:50%}
+.wrap{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(72px + env(safe-area-inset-bottom))}
+h1{font-family:var(--font);font-weight:700;font-size:40px;line-height:1.02;margin:4px 0 6px;letter-spacing:-.5px;text-shadow:0 1px 18px rgba(80,58,40,.18)}
+.eyebrow{color:var(--soft-ink);font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
+.lede{color:var(--soft-ink);font-size:14px;margin:0 0 22px}
+.card{position:relative;background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r-card);padding:22px;margin-bottom:16px;
+  -webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 30px rgba(70,50,34,.12)}
+h2{font-family:var(--font);font-weight:700;font-size:22px;margin:0 0 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+h2 small{font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.verdict{text-align:center;padding:6px 0 2px}
+.big{font-family:var(--font);font-weight:700;font-size:76px;line-height:1;letter-spacing:-2px;text-shadow:0 2px 24px rgba(80,58,40,.15)}
+.who{margin-top:10px;font-size:16px;color:var(--soft-ink)}
+.who b{font-weight:700}
+.debts{margin-top:4px}
+.debt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.debt:first-child{border-top:0}
+.debt .amt{font-weight:700;font-size:28px;letter-spacing:-.5px}
+.pill{border:1px solid var(--glass-line);background:var(--glass-2);border-radius:999px;padding:8px 15px;font:600 13px var(--font);color:#fff;cursor:pointer;white-space:nowrap;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));margin-top:20px;border-top:1px solid var(--line)}
+.stat{padding:16px 6px 0;text-align:center}
+.stat + .stat{border-left:1px solid var(--line)}
+.stat b{display:block;font-weight:700;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:4px;font-size:11px;color:var(--muted);line-height:1.35}
+label{font-size:11px;font-weight:600;color:var(--muted);display:block;margin:0 0 7px;letter-spacing:.14em;text-transform:uppercase}
+input,select{width:100%;font:500 16px var(--font);padding:12px 14px;border:1px solid rgba(255,255,255,.25);border-radius:var(--r-ctl);background:rgba(255,250,244,.14);color:#fff;-webkit-appearance:none;appearance:none}
+select option{color:#3e3026}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' fill='none' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
+input::placeholder{color:rgba(255,255,255,.55)}
+input[type=date]{color-scheme:dark;min-height:46px}
+input:focus,select:focus{outline:none;border-color:rgba(255,255,255,.75);background:rgba(255,250,244,.22)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.full{margin-bottom:16px}
+.seg{display:flex;gap:4px;flex-wrap:wrap;background:rgba(255,250,244,.12);border:1px solid rgba(255,255,255,.2);padding:4px;border-radius:22px}
+.seg button{flex:1;min-width:64px;padding:9px 8px;border:0;border-radius:999px;background:transparent;font:600 13px var(--font);cursor:pointer;color:var(--soft-ink);transition:all .15s}
+.seg button.on{background:rgba(255,255,255,.9);color:var(--mocha);box-shadow:0 2px 8px rgba(70,50,34,.15)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid rgba(255,255,255,.32);background:rgba(255,250,244,.1);border-radius:999px;padding:8px 14px;font:600 13px var(--font);cursor:pointer;color:var(--soft-ink)}
+.chip.on{background:rgba(255,255,255,.9);border-color:transparent;color:var(--mocha)}
+.custom-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.custom-row span{flex:1}
+.custom-row input{width:120px;flex:none}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.btn{width:100%;padding:15px;border:0;border-radius:999px;background:rgba(255,255,255,.92);color:var(--mocha);font:700 15px var(--font);cursor:pointer;margin-top:6px;box-shadow:0 6px 20px rgba(70,50,34,.15)}
+.btn.ghost{background:var(--glass);color:#fff;border:1px solid var(--glass-line);box-shadow:none;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.btn.text{background:none;color:var(--soft-ink);font-size:13px;padding:8px;box-shadow:none}
+.btn.danger{background:none;color:var(--red);font-size:13px;padding:8px;margin-top:10px;box-shadow:none}
+.btn:disabled{opacity:.55}
+.item{display:flex;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+h2 + .item, .list > .item:first-child{border-top:0;padding-top:4px}
+.dot{width:36px;height:36px;border-radius:12px;flex:none;display:grid;place-items:center;font-weight:700;font-size:14px}
+.meta{flex:1;min-width:0}
+.meta .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta .s{font-size:12px;color:var(--muted);margin-top:1px}
+.price{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.x{border:0;background:none;color:rgba(255,255,255,.5);font-size:20px;cursor:pointer;padding:4px 2px 4px 6px;line-height:1}
+.x.confirm{color:var(--red);font-size:12px;font-weight:700}
+.empty{color:var(--soft-ink);text-align:center;padding:22px 0;font-size:14px}
+.cats{display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;align-items:center;gap:12px;font-size:13px}
+.bar .n{width:100px;flex:none}
+.bar .track{flex:1;height:6px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;background:rgba(255,255,255,.9);border-radius:6px}
+.bar .v{width:72px;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft-ink)}
+.hidden{display:none!important}
+.status{font-size:12px;color:var(--soft-ink);text-align:center;margin-top:12px;min-height:16px}
+.status.err{color:var(--red)}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;min-height:42px}
+.back{border:1px solid var(--glass-line);background:var(--glass-2);border-radius:14px;font:600 14px var(--font);color:#fff;cursor:pointer;padding:9px 14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.newbtn{border:0;border-radius:999px;background:rgba(255,255,255,.92);color:var(--mocha);font:700 14px var(--font);cursor:pointer;padding:10px 18px;box-shadow:0 6px 18px rgba(70,50,34,.15)}
+.trip{display:flex;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line);cursor:pointer}
+.list > .trip:first-child{border-top:0;padding-top:4px}
+.trip .tn{font-weight:700;font-size:22px;line-height:1.15}
+.trip .arrow{color:rgba(255,255,255,.6);font-size:22px}
+.share{display:flex;gap:8px;align-items:center}
+.share code{flex:1;background:rgba(255,250,244,.14);border:1px solid rgba(255,255,255,.22);border-radius:var(--r-ctl);padding:12px 14px;font:13px ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.share .pill{padding:12px 16px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:rgba(62,48,38,.82);color:#fff;padding:11px 18px;border-radius:999px;font:600 14px var(--font);opacity:0;transition:all .2s;pointer-events:none;z-index:10;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.install{font-size:13px;color:var(--soft-ink);line-height:1.6}
+.loading{text-align:center;color:var(--soft-ink);padding:60px 0}
+.check{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:14px;color:#fff;letter-spacing:0;text-transform:none;cursor:pointer;font-weight:500}
+.check input{width:22px;height:22px;padding:0;flex:none;border-radius:7px;display:grid;place-items:center;cursor:pointer}
+.check input:checked{background:rgba(255,255,255,.92)}
+.check input:checked::after{content:'';width:5px;height:10px;border:solid var(--mocha);border-width:0 2.2px 2.2px 0;transform:translateY(-1px) rotate(45deg)}
+.next-row{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.next .dot{width:48px;height:48px;border-radius:16px;font-size:20px}
+.next-name{font-weight:700;font-size:28px;line-height:1.1;margin-top:2px}
+.next-line{font-size:14px;color:var(--soft-ink);line-height:1.5}
+.next-hint{margin-top:10px;font-size:13px;background:rgba(255,250,244,.14);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 12px}
+.quick{display:flex;gap:8px;margin:-4px 0 18px;flex-wrap:wrap}
+.quick .pill{flex:1;padding:12px 14px}
+.note{background:rgba(255,250,244,.18);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:12px 14px;font-size:13px;margin-bottom:16px;line-height:1.45}
+.items{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+.it{border:1px solid rgba(255,255,255,.25);background:rgba(255,250,244,.08);border-radius:20px;padding:10px}
+.it.warn{border-color:rgba(255,217,207,.75)}
+.it-top{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.it-top .it-name{flex:1;min-width:0;padding:10px 12px}
+.it-top .it-price{width:96px;flex:none;padding:10px 12px;text-align:right}
+.it .chips .chip{padding:6px 12px;font-size:12px}
+.chip.ghost{border-style:dashed}
+.it-actions{display:flex;justify-content:space-between;flex-wrap:wrap}
+.sum{background:rgba(255,250,244,.14);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:12px 14px;margin:6px 0 10px;font-size:14px}
+.sum-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-variant-numeric:tabular-nums}
+.sum-row.total{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}
+.muted{color:var(--muted);font-size:12px}
+.warn-text{color:var(--red);font-size:12px}
+@media (max-width:420px){h1{font-size:34px}.big{font-size:66px}.stat b{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div><div class="wrap" id="app"><div class="loading">Loading…</div></div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+'use strict';
+// Supabase publishable key: safe to ship in a public web page (it only allows the trip functions).
+var API = 'https://vhylvsyfdzdkgikahzbz.supabase.co/rest/v1/rpc/';
+var KEY = 'sb_publishable_lAbJmjam495oc5ORBIXvvg_ED6khv-H';
+var CATS = ['Lodging','Food & drinks','Transport','Gas','Activities','Shopping','Other'];
+var TINTS = [['rgba(255,251,245,.92)','#8a6f57','#fff8ee'],['rgba(62,48,38,.72)','#f6ebdd','#3e3026'],['rgba(240,222,200,.9)','#7d6550','#f4dfc6'],['rgba(122,98,78,.75)','#fbefe2','#5a4636'],['rgba(255,240,228,.6)','#6f5948','#ffe9d6'],['rgba(96,78,62,.6)','#fff','#4a3a2e']];
+
+var app = document.getElementById('app');
+var view = {name:'home'}, data = null, code = null, form = null, pendingDel = null, refreshTimer = null;
+
+// ---------- helpers ----------
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function money(n){ n = Math.round(n*100)/100; return (n<0?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function cents(n){ return Math.round(n*100); }
+function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('show'); }, 2200); }
+function rpc(fn, args){
+  return fetch(API+fn, {method:'POST', headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'}, body:JSON.stringify(args||{})})
+    .then(function(r){ return r.text().then(function(txt){
+      var j = txt ? JSON.parse(txt) : null;
+      if(!r.ok){ throw new Error((j && (j.message||j.hint)) || 'Something went wrong'); }
+      return j;
+    }); });
+}
+var STORE = 'tripsplit.trips';
+function myTrips(){ try{ return JSON.parse(localStorage.getItem(STORE)) || []; }catch(e){ return []; } }
+function saveTrips(list){ try{ localStorage.setItem(STORE, JSON.stringify(list)); }catch(e){} }
+function rememberTrip(c, name){
+  var list = myTrips().filter(function(t){ return t.code !== c; });
+  list.unshift({code:c, name:name}); saveTrips(list);
+}
+function forgetTrip(c){ saveTrips(myTrips().filter(function(t){ return t.code !== c; })); }
+function tripLink(c){ return location.origin + location.pathname + '?t=' + c; }
+function memberIdx(id){ for(var i=0;i<data.members.length;i++){ if(data.members[i].id===id) return i; } return 0; }
+function mname(id){ var m = data.members[memberIdx(id)]; return m ? m.name : '?'; }
+function dot(id){ var i = memberIdx(id) % TINTS.length; return '<div class="dot" style="background:'+TINTS[i][0]+';color:'+TINTS[i][1]+'">'+esc(mname(id).charAt(0).toUpperCase())+'</div>'; }
+function tint(id){ return TINTS[memberIdx(id) % TINTS.length][2]; }
+function parseCode(s){
+  s = String(s||'').trim();
+  var m = s.match(/[?&]t=([a-z0-9]+)/i); if(m) return m[1].toLowerCase();
+  return s.replace(/[^a-z0-9]/gi,'').toLowerCase();
+}
+function setUrl(c){ try{ history.replaceState(null, '', c ? '?t='+c : location.pathname); }catch(e){} }
+function copyText(txt, okMsg){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ toast(okMsg||'Copied'); }, function(){ toast('Long-press to copy'); });
+  } else { toast('Long-press to copy'); }
+}
+
+// ---------- math ----------
+function compute(){
+  var bal = {}, paid = {}, share = {}, cats = {}, total = 0;
+  data.members.forEach(function(m){ bal[m.id]=0; paid[m.id]=0; share[m.id]=0; });
+  data.expenses.forEach(function(e){
+    var a = cents(e.amount); total += a;
+    paid[e.paid_by] = (paid[e.paid_by]||0) + a; bal[e.paid_by] = (bal[e.paid_by]||0) + a;
+    Object.keys(e.shares||{}).forEach(function(mid){ var s=cents(e.shares[mid]); share[mid]=(share[mid]||0)+s; bal[mid]=(bal[mid]||0)-s; });
+    cats[e.category] = (cats[e.category]||0) + a;
+  });
+  data.settlements.forEach(function(s){ var a=cents(s.amount); bal[s.from]=(bal[s.from]||0)+a; bal[s.to]=(bal[s.to]||0)-a; });
+  var cred=[], debt=[];
+  Object.keys(bal).forEach(function(id){ if(bal[id]>0) cred.push({id:id,v:bal[id]}); else if(bal[id]<0) debt.push({id:id,v:-bal[id]}); });
+  cred.sort(function(a,b){return b.v-a.v}); debt.sort(function(a,b){return b.v-a.v});
+  var debts=[], i=0, j=0;
+  while(i<debt.length && j<cred.length){
+    var x = Math.min(debt[i].v, cred[j].v);
+    if(x>0) debts.push({from:debt[i].id, to:cred[j].id, amount:x/100});
+    debt[i].v-=x; cred[j].v-=x;
+    if(debt[i].v===0) i++; if(cred[j].v===0) j++;
+  }
+  return {total:total/100, paid:paid, share:share, cats:cats, debts:debts, bal:bal};
+}
+
+// ---------- views ----------
+function render(){
+  clearTimeout(refreshTimer);
+  if(view.name==='home') return renderHome();
+  if(view.name==='new') return renderNew();
+  if(view.name==='join') return renderJoin();
+  if(view.name==='trip') return renderTrip();
+}
+
+function renderHome(){
+  var list = myTrips();
+  var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  app.innerHTML =
+    '<div class="topbar"><div class="eyebrow">Trip split</div><button class="newbtn" id="go-new">+ New trip</button></div>'+
+    '<h1>Your trips</h1><p class="lede">Split costs with friends. No accounts — just share the link.</p>'+
+    '<div class="card">'+(list.length ? '<div class="list">'+list.map(function(t){
+      return '<div class="trip" data-code="'+esc(t.code)+'"><div class="meta"><div class="tn">'+esc(t.name)+'</div></div><div class="arrow">›</div></div>';
+    }).join('')+'</div>' : '<div class="empty">No trips yet. Start one, or open a link a friend sent you.</div>')+'</div>'+
+    '<button class="btn ghost" id="go-join">Join a trip with a link or code</button>'+
+    (standalone ? '' : '<div class="card" style="margin-top:16px"><h2>Get the app</h2><div class="install">On iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.<br>On Android: tap <b>⋮</b> in Chrome, then <b>Install app</b>.</div></div>');
+  $('go-new').onclick=function(){ view={name:'new'}; render(); };
+  $('go-join').onclick=function(){ view={name:'join'}; render(); };
+  app.querySelectorAll('.trip').forEach(function(el){ el.onclick=function(){ openTrip(el.dataset.code); }; });
+}
+
+function renderNew(){
+  var people = view.people || ['',''];
+  app.innerHTML =
+    '<div class="topbar"><button class="back" id="back">‹ Trips</button></div>'+
+    '<h1>New trip</h1><p class="lede">Who’s splitting?</p>'+
+    '<div class="card"><div class="full"><label>Trip name</label><input id="n-name" placeholder="Nashville weekend" value="'+esc(view.tname||'')+'"></div>'+
+    '<label>People</label>'+people.map(function(p,i){ return '<div class="full" style="margin-bottom:8px"><input class="n-person" data-i="'+i+'" placeholder="'+(i===0?'Your name':'Friend’s name')+'" value="'+esc(p)+'"></div>'; }).join('')+
+    '<button class="btn text" id="n-add" style="width:auto;padding-left:0">+ Add another person</button>'+
+    '<button class="btn" id="n-go">Create trip</button><div class="status" id="st"></div></div>';
+  $('back').onclick=function(){ view={name:'home'}; render(); };
+  function sync(){ view.tname=$('n-name').value; view.people=[].map.call(app.querySelectorAll('.n-person'), function(x){ return x.value; }); }
+  $('n-add').onclick=function(){ sync(); view.people.push(''); render(); var all=app.querySelectorAll('.n-person'); all[all.length-1].focus(); };
+  $('n-go').onclick=function(){
+    sync();
+    var name = (view.tname||'').trim(), ppl = view.people.map(function(p){ return p.trim(); }).filter(Boolean);
+    if(!name) return status('Give the trip a name', true);
+    if(ppl.length<2) return status('Add at least two people', true);
+    this.disabled=true; status('Creating…');
+    rpc('create_trip', {p_name:name, p_members:ppl}).then(function(c){ openTrip(c); toast('Trip created'); })
+      .catch(function(e){ $('n-go').disabled=false; status(e.message, true); });
+  };
+}
+
+function renderJoin(){
+  app.innerHTML =
+    '<div class="topbar"><button class="back" id="back">‹ Trips</button></div>'+
+    '<h1>Join a trip</h1><p class="lede">Paste the link or code your friend sent.</p>'+
+    '<div class="card"><div class="full"><label>Link or code</label><input id="j-code" placeholder="https://…?t=abc123 or abc123" autocapitalize="off" autocorrect="off"></div>'+
+    '<button class="btn" id="j-go">Open trip</button><div class="status" id="st"></div></div>';
+  $('back').onclick=function(){ view={name:'home'}; render(); };
+  $('j-go').onclick=function(){ var c=parseCode($('j-code').value); if(!c) return status('Paste a link or code', true); openTrip(c); };
+}
+
+function status(msg, err){ var s=$('st'); if(s){ s.textContent=msg||''; s.classList.toggle('err', !!err); } }
+
+function openTrip(c){
+  code = c; view = {name:'trip'}; data = null; form = null; itz = null; pendingDel = null;
+  app.innerHTML = '<div class="loading">Loading trip…</div>';
+  load().catch(function(e){
+    app.innerHTML = '<div class="topbar"><button class="back" id="back">‹ Trips</button></div><h1>Hmm.</h1><p class="lede">'+esc(/not found/i.test(e.message)?'That trip doesn’t exist — double-check the link.':e.message)+'</p>';
+    $('back').onclick=function(){ view={name:'home'}; setUrl(null); render(); };
+    if(/not found/i.test(e.message)) forgetTrip(c);
+  });
+}
+function load(){
+  return rpc('get_trip', {p_code:code}).then(function(d){
+    data = d; rememberTrip(code, d.trip.name); setUrl(code);
+    if(view.name==='trip') renderTrip();
+  });
+}
+function act(fn, args, okMsg){
+  return rpc(fn, args).then(function(){ if(okMsg) toast(okMsg); return load(); })
+    .catch(function(e){ toast(e.message); });
+}
+
+function newForm(){
+  var all = {}; data.members.forEach(function(m){ all[m.id]=true; });
+  return {paid: data.members[0] && data.members[0].id, mode:'equal', who: all, custom:{}, cat:CATS[0], desc:'', amt:'', date:''};
+}
+
+function nextCard(c){
+  var M = data.members; if(M.length<2) return '';
+  var order = M.map(function(m){ return {id:m.id, bal:c.bal[m.id]||0, paid:c.paid[m.id]||0}; })
+    .sort(function(a,b){ return a.bal-b.bal || a.paid-b.paid; });
+  var next = order[0], behind = -next.bal, ahead = order[order.length-1];
+  var line;
+  if(!data.expenses.length) line = 'Anyone can start — the app will keep track of turns from here.';
+  else if(behind < 100) line = 'You’re even, so it’s anyone’s turn. '+esc(mname(next.id))+' has paid the least overall.';
+  else if(M.length===2) line = esc(mname(next.id))+' is '+money(behind/100)+' behind. Grabbing the next bill evens things out — no need to pay '+esc(mname(ahead.id))+' back.';
+  else line = esc(mname(next.id))+' is the furthest behind ('+money(behind/100)+'). Putting their card down next is the quickest way back to even.';
+  var hint = '';
+  if(behind >= 100 && data.expenses.length){
+    var even = Math.round(behind*M.length/(M.length-1));
+    hint = '<div class="next-hint">A shared bill around <b>'+money(even/100)+'</b> on '+esc(mname(next.id))+'’s card would make you square.</div>';
+  }
+  return '<div class="card next"><div class="next-row">'+dot(next.id)+'<div><div class="eyebrow">Whose card next?</div><div class="next-name">'+esc(mname(next.id))+'</div></div></div>'+
+    '<div class="next-line">'+line+'</div>'+hint+'</div>';
+}
+
+function renderTrip(){
+  if(!data) return;
+  if(!form) form = newForm();
+  var c = compute(), M = data.members;
+  var focusId = document.activeElement && document.activeElement.id;
+  var y = window.scrollY;
+
+  var hero;
+  if(!c.debts.length){
+    hero = '<div class="verdict"><div class="big">'+(data.expenses.length?'All square':'$0.00')+'</div><div class="who">'+(data.expenses.length?'Nobody owes anybody':'Add your first expense below')+'</div></div>';
+  } else if(c.debts.length===1){
+    var d0=c.debts[0];
+    hero = '<div class="verdict"><div class="big">'+money(d0.amount)+'</div><div class="who"><b style="color:'+tint(d0.from)+'">'+esc(mname(d0.from))+'</b> owes <b style="color:'+tint(d0.to)+'">'+esc(mname(d0.to))+'</b></div>'+
+      '<button class="pill" style="margin-top:16px" data-settle="0">Mark as paid back</button></div>';
+  } else {
+    hero = '<h2>Who owes who</h2><div class="debts">'+c.debts.map(function(d,i){
+      return '<div class="debt"><div><b style="font-weight:500;color:'+tint(d.from)+'">'+esc(mname(d.from))+'</b> <span style="color:var(--muted)">→</span> <b style="font-weight:500;color:'+tint(d.to)+'">'+esc(mname(d.to))+'</b><div class="amt">'+money(d.amount)+'</div></div><button class="pill" data-settle="'+i+'">Paid back</button></div>';
+    }).join('')+'</div>';
+  }
+  var stats = '<div class="grid"><div class="stat"><b>'+money(c.total)+'</b><span>Trip total</span></div>'+
+    M.map(function(m){ return '<div class="stat"><b style="color:'+tint(m.id)+'">'+money((c.paid[m.id]||0)/100)+'</b><span>'+esc(m.name)+' paid<br>share '+money((c.share[m.id]||0)/100)+'</span></div>'; }).join('')+'</div>';
+
+  var amtNum = parseFloat(form.amt)||0;
+  var splitUI;
+  if(form.mode==='equal'){
+    var sel = M.filter(function(m){ return form.who[m.id]; });
+    splitUI = '<div class="chips" id="who">'+M.map(function(m){ return '<button class="chip'+(form.who[m.id]?' on':'')+'" data-id="'+m.id+'">'+esc(m.name)+'</button>'; }).join('')+'</div>'+
+      '<div class="hint">'+(sel.length && amtNum ? money(amtNum/sel.length)+' each' : 'Tap to choose who it’s for')+'</div>';
+  } else {
+    var sum = 0; M.forEach(function(m){ sum += parseFloat(form.custom[m.id])||0; });
+    splitUI = M.map(function(m){ return '<div class="custom-row"><span>'+esc(m.name)+'</span><input class="cust" data-id="'+m.id+'" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(form.custom[m.id]||'')+'"></div>'; }).join('')+
+      '<div class="hint" id="custhint">'+money(sum)+' of '+money(amtNum)+' assigned</div>';
+  }
+
+  var catNames = Object.keys(c.cats).sort(function(a,b){ return c.cats[b]-c.cats[a]; });
+  var maxC = catNames.length ? c.cats[catNames[0]] : 1;
+
+  var items = data.expenses.map(function(e){
+    var ids = Object.keys(e.shares||{});
+    var forTxt;
+    if(ids.length===M.length && ids.every(function(id){ return Math.abs(e.shares[id]-e.amount/M.length)<0.02; })) forTxt = M.length===2 ? 'Split 50/50' : 'Split evenly';
+    else if(ids.length===1) forTxt = 'For '+mname(ids[0]);
+    else forTxt = 'Split '+ids.map(function(id){ return mname(id)+' '+money(e.shares[id]); }).join(' · ');
+    var del = pendingDel===e.id ? '<button class="x confirm" data-del="'+e.id+'">Delete</button>' : '<button class="x" data-ask="'+e.id+'" aria-label="Delete">×</button>';
+    return '<div class="item">'+dot(e.paid_by)+'<div class="meta"><div class="t">'+esc(e.description)+'</div><div class="s">'+esc(e.category)+' · '+esc(mname(e.paid_by))+' paid · '+esc(forTxt)+(e.spent_on?' · '+esc(e.spent_on):'')+'</div></div><div class="price">'+money(e.amount)+'</div>'+del+'</div>';
+  }).join('');
+  var setl = data.settlements.map(function(s){
+    var del = pendingDel===s.id ? '<button class="x confirm" data-dels="'+s.id+'">Delete</button>' : '<button class="x" data-ask="'+s.id+'" aria-label="Delete">×</button>';
+    return '<div class="item">'+dot(s.from)+'<div class="meta"><div class="t">'+esc(mname(s.from))+' paid back '+esc(mname(s.to))+'</div><div class="s">'+new Date(s.created_at).toLocaleDateString()+'</div></div><div class="price">'+money(s.amount)+'</div>'+del+'</div>';
+  }).join('');
+
+  app.innerHTML =
+    '<div class="topbar"><button class="back" id="back">‹ Trips</button><button class="pill" id="share-top">Share</button></div>'+
+    '<div class="eyebrow">Trip split</div><h1>'+esc(data.trip.name)+'</h1><p class="lede">'+M.map(function(m){return esc(m.name)}).join(' & ')+' · '+data.expenses.length+' expense'+(data.expenses.length===1?'':'s')+'</p>'+
+    '<div class="card">'+hero+stats+'</div>'+
+    nextCard(c)+
+
+    (itz ? itemizeCard() :
+    '<div class="card"><h2>Add expense</h2>'+
+      '<div class="quick"><button class="pill" id="scan-btn">📷 Scan receipt</button><button class="pill" id="itz-btn">Itemize a bill</button><input type="file" id="scan-file" accept="image/*" class="hidden"></div>'+
+      '<div class="full"><label>What was it?</label><input id="f-desc" placeholder="Airbnb, brunch, Uber…" value="'+esc(form.desc)+'"></div>'+
+      '<div class="row"><div><label>Amount ($)</label><input id="f-amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(form.amt)+'"></div>'+
+      '<div><label>Category</label><select id="f-cat">'+CATS.map(function(x){ return '<option'+(x===form.cat?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div></div>'+
+      '<div class="full"><label>Who paid?</label><div class="seg" id="f-paid">'+M.map(function(m){ return '<button data-id="'+m.id+'" class="'+(form.paid===m.id?'on':'')+'">'+esc(m.name)+'</button>'; }).join('')+'</div></div>'+
+      '<div class="full"><label>Split</label><div class="seg" id="f-mode" style="margin-bottom:10px"><button data-v="equal" class="'+(form.mode==='equal'?'on':'')+'">Evenly</button><button data-v="custom" class="'+(form.mode==='custom'?'on':'')+'">Custom amounts</button></div>'+splitUI+'</div>'+
+      '<div class="full"><label>Date (optional)</label><input id="f-date" type="date" value="'+esc(form.date)+'"></div>'+
+      '<button class="btn" id="f-add">Add expense</button><div class="status" id="st"></div></div>')+
+
+    (catNames.length ? '<div class="card"><h2>By category</h2><div class="cats">'+catNames.map(function(k){ return '<div class="bar"><div class="n">'+esc(k)+'</div><div class="track"><div class="fill" style="width:'+(c.cats[k]/maxC*100)+'%"></div></div><div class="v">'+money(c.cats[k]/100)+'</div></div>'; }).join('')+'</div></div>' : '')+
+
+    '<div class="card"><h2>Expenses <small>newest first</small></h2>'+(items ? '<div class="list">'+items+'</div>' : '<div class="empty">Nothing yet — add the first one above.</div>')+'</div>'+
+    (setl ? '<div class="card"><h2>Paybacks</h2><div class="list">'+setl+'</div></div>' : '')+
+
+    '<div class="card" id="share-card"><h2>Invite</h2><p class="install" style="margin:0 0 12px">Anyone with this link can view and add expenses — send it only to people on the trip.</p>'+
+      '<div class="share"><code>'+esc(tripLink(code))+'</code><button class="pill" id="copy-link">Copy</button></div></div>'+
+
+    '<div class="card"><h2>Settings</h2>'+
+      '<div class="full"><label>Trip name</label><input id="s-name" value="'+esc(data.trip.name)+'"></div>'+
+      '<label>People</label>'+M.map(function(m){ return '<div class="full" style="margin-bottom:8px"><input class="s-person" data-id="'+m.id+'" value="'+esc(m.name)+'"></div>'; }).join('')+
+      '<div class="custom-row" style="margin-top:4px"><input id="s-new" placeholder="Add a person" style="width:auto;flex:1;min-width:0"><button class="pill" id="s-add">Add</button></div>'+
+      (data.expenses.length ? '<label class="check"><input type="checkbox" id="s-past"'+(view.includePast?' checked':'')+'><span>Also split past shared expenses with them</span></label>'+
+        '<div class="hint" style="margin-top:2px">Re-splits anything that was split evenly between everyone. One-person and custom splits stay as they are.</div>' : '')+
+      '<div class="hint">Names save when you leave the field.</div>'+
+      '<button class="btn danger" id="del-trip">'+(pendingDel==='trip'?'Tap again to delete “'+esc(data.trip.name)+'” for everyone':'Delete this trip')+'</button>'+
+      '<button class="btn text" id="forget-trip">Remove from my list only</button></div>';
+
+  bindTrip(c);
+  window.scrollTo(0, y);
+  if(focusId && $(focusId)) $(focusId).focus();
+  refreshTimer = setTimeout(function refresh(){
+    var a = document.activeElement;
+    if(document.visibilityState==='visible' && !(a && (a.tagName==='INPUT'||a.tagName==='SELECT'))) load().catch(function(){});
+    else refreshTimer = setTimeout(refresh, 15000);
+  }, 15000);
+}
+
+// ---------- itemized receipts ----------
+var itz = null;
+function newItz(items, extra){
+  extra = extra || {};
+  return {desc: extra.desc || '', paid: (form && form.paid) || (data.members[0]||{}).id, cat: 'Food & drinks', date: '',
+    items: items || [{name:'', price:'', who:{}}], tax: extra.tax || '', tipMode: extra.tip ? 'custom' : '20', tipCustom: extra.tip || '',
+    extraSplit: 'prop', receiptTotal: extra.total || null, scanMsg: extra.scanMsg || ''};
+}
+function itzCalc(){
+  var M = data.members, sub = {}, subtotal = 0, unassigned = 0;
+  M.forEach(function(m){ sub[m.id] = 0; });
+  itz.items.forEach(function(it){
+    var p = Math.round((parseFloat(it.price)||0)*100); if(p<=0) return;
+    subtotal += p;
+    var ids = M.filter(function(m){ return it.who[m.id]; }).map(function(m){ return m.id; });
+    if(!ids.length){ unassigned += p; return; }
+    var b = Math.floor(p/ids.length), r = p - b*ids.length;
+    ids.forEach(function(id,i){ sub[id] += b + (i<r?1:0); });
+  });
+  var tax = Math.round((parseFloat(itz.tax)||0)*100);
+  var tip = itz.tipMode==='none' ? 0 : itz.tipMode==='custom' ? Math.round((parseFloat(itz.tipCustom)||0)*100) : Math.round(subtotal*parseInt(itz.tipMode,10)/100);
+  var extras = tax + tip, share = {}, assigned = subtotal - unassigned;
+  M.forEach(function(m){ share[m.id] = sub[m.id]; });
+  var takers = M.filter(function(m){ return sub[m.id] > 0; }).map(function(m){ return m.id; });
+  if(extras > 0 && takers.length){
+    var parts = {}, given = 0;
+    if(itz.extraSplit==='even' || !assigned){
+      takers.forEach(function(id){ parts[id] = Math.floor(extras/takers.length); });
+    } else {
+      takers.forEach(function(id){ parts[id] = Math.floor(extras*sub[id]/assigned); });
+    }
+    takers.forEach(function(id){ given += parts[id]; });
+    var left = extras - given, order = takers.slice().sort(function(a,b){ return sub[b]-sub[a]; }), k = 0;
+    while(left > 0){ parts[order[k % order.length]]++; left--; k++; }
+    takers.forEach(function(id){ share[id] += parts[id]; });
+  }
+  return {sub:sub, share:share, subtotal:subtotal, tax:tax, tip:tip, total:subtotal+extras, unassigned:unassigned, takers:takers};
+}
+function itemizeCard(){
+  var M = data.members, k = itzCalc();
+  var tipBtns = [['15','15%'],['18','18%'],['20','20%'],['custom','$'],['none','None']];
+  return '<div class="card" id="itz-card"><h2>Itemized bill <button class="pill" id="itz-cancel">Cancel</button></h2>'+
+    (itz.scanMsg ? '<div class="note">'+esc(itz.scanMsg)+'</div>' : '')+
+    '<div class="row"><div><label>What was it?</label><input id="it-desc" placeholder="Dinner at…" value="'+esc(itz.desc)+'"></div>'+
+    '<div><label>Category</label><select id="it-cat">'+CATS.map(function(x){ return '<option'+(x===itz.cat?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div></div>'+
+    '<div class="full"><label>Who paid?</label><div class="seg" id="it-paid">'+M.map(function(m){ return '<button data-id="'+m.id+'" class="'+(itz.paid===m.id?'on':'')+'">'+esc(m.name)+'</button>'; }).join('')+'</div></div>'+
+    '<label>Items — tap who had each one</label>'+
+    '<div class="items">'+itz.items.map(function(it,i){
+      var none = !M.some(function(m){ return it.who[m.id]; });
+      return '<div class="it'+(none && parseFloat(it.price)>0 ? ' warn' : '')+'"><div class="it-top"><input class="it-name" id="it-name-'+i+'" data-i="'+i+'" placeholder="Item" value="'+esc(it.name)+'">'+
+        '<input class="it-price" id="it-price-'+i+'" data-i="'+i+'" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(it.price)+'">'+
+        '<button class="x" data-rm="'+i+'" aria-label="Remove item">×</button></div>'+
+        '<div class="chips it-who" data-i="'+i+'">'+M.map(function(m){ return '<button class="chip'+(it.who[m.id]?' on':'')+'" data-id="'+m.id+'">'+esc(m.name)+'</button>'; }).join('')+
+        '<button class="chip ghost" data-all="1">'+(M.every(function(m){ return it.who[m.id]; })?'Clear':'Everyone')+'</button></div></div>';
+    }).join('')+'</div>'+
+    '<div class="it-actions"><button class="btn text" id="it-add" style="width:auto;padding-left:0">+ Add item</button>'+
+      (k.unassigned ? '<button class="btn text" id="it-rest" style="width:auto">Split the rest evenly</button>' : '')+'</div>'+
+    '<div class="row" style="margin-top:8px"><div><label>Tax ($)</label><input id="it-tax" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tax)+'"></div>'+
+      '<div class="'+(itz.tipMode==='custom'?'':'hidden')+'" id="it-tipwrap"><label>Tip ($)</label><input id="it-tip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="'+esc(itz.tipCustom)+'"></div></div>'+
+    '<div class="full"><label>Tip</label><div class="seg" id="it-tipmode">'+tipBtns.map(function(t){ return '<button data-v="'+t[0]+'" class="'+(itz.tipMode===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div></div>'+
+    '<div class="full"><label>Split tax &amp; tip</label><div class="seg" id="it-xsplit"><button data-v="prop" class="'+(itz.extraSplit==='prop'?'on':'')+'">By what they ordered</button><button data-v="even" class="'+(itz.extraSplit==='even'?'on':'')+'">Evenly</button></div></div>'+
+    '<div class="sum" id="it-sum">'+itzSummary(k)+'</div>'+
+    '<button class="btn" id="it-save">Add itemized expense</button><div class="status" id="st"></div></div>';
+}
+function itzSummary(k){
+  var M = data.members;
+  var rows = M.filter(function(m){ return k.share[m.id] > 0; }).map(function(m){
+    return '<div class="sum-row"><span><b style="color:'+tint(m.id)+'">'+esc(m.name)+'</b> <span class="muted">items '+money(k.sub[m.id]/100)+'</span></span><span>'+money(k.share[m.id]/100)+'</span></div>';
+  }).join('');
+  return rows+
+    '<div class="sum-row muted"><span>Subtotal '+money(k.subtotal/100)+' · tax '+money(k.tax/100)+' · tip '+money(k.tip/100)+'</span></div>'+
+    '<div class="sum-row total"><span>Total</span><span>'+money(k.total/100)+'</span></div>'+
+    (k.unassigned ? '<div class="sum-row warn-text">'+money(k.unassigned/100)+' of items not assigned yet</div>' : '')+
+    (itz.receiptTotal && Math.abs(Math.round(itz.receiptTotal*100)-k.total) > 1 ? '<div class="sum-row muted">Receipt says '+money(itz.receiptTotal)+' — double-check the items</div>' : '');
+}
+function bindItemize(){
+  function refreshSum(){ var s=$('it-sum'); if(s) s.innerHTML = itzSummary(itzCalc()); }
+  $('itz-cancel').onclick=function(){ itz=null; renderTrip(); };
+  $('it-desc').oninput=function(){ itz.desc=this.value; };
+  $('it-cat').onchange=function(){ itz.cat=this.value; };
+  $('it-paid').onclick=function(e){ var id=e.target.dataset.id; if(!id) return; itz.paid=id; renderTrip(); };
+  app.querySelectorAll('.it-name').forEach(function(inp){ inp.oninput=function(){ itz.items[+inp.dataset.i].name=inp.value; }; });
+  app.querySelectorAll('.it-price').forEach(function(inp){ inp.oninput=function(){ itz.items[+inp.dataset.i].price=inp.value; refreshSum(); }; });
+  app.querySelectorAll('.it-who').forEach(function(box){ box.onclick=function(e){
+    var it = itz.items[+box.dataset.i], b = e.target;
+    if(b.dataset.all){ var all = data.members.every(function(m){ return it.who[m.id]; }); data.members.forEach(function(m){ it.who[m.id] = !all; }); }
+    else if(b.dataset.id){ it.who[b.dataset.id] = !it.who[b.dataset.id]; }
+    else return;
+    renderTrip();
+  }; });
+  app.querySelectorAll('[data-rm]').forEach(function(b){ b.onclick=function(){ itz.items.splice(+b.dataset.rm,1); if(!itz.items.length) itz.items.push({name:'',price:'',who:{}}); renderTrip(); }; });
+  $('it-add').onclick=function(){ itz.items.push({name:'',price:'',who:{}}); renderTrip(); $('it-name-'+(itz.items.length-1)).focus(); };
+  var rest=$('it-rest'); if(rest) rest.onclick=function(){ itz.items.forEach(function(it){ if(!data.members.some(function(m){ return it.who[m.id]; })) data.members.forEach(function(m){ it.who[m.id]=true; }); }); renderTrip(); };
+  $('it-tax').oninput=function(){ itz.tax=this.value; refreshSum(); };
+  $('it-tip').oninput=function(){ itz.tipCustom=this.value; refreshSum(); };
+  $('it-tipmode').onclick=function(e){ var v=e.target.dataset.v; if(!v) return; itz.tipMode=v; renderTrip(); };
+  $('it-xsplit').onclick=function(e){ var v=e.target.dataset.v; if(!v) return; itz.extraSplit=v; renderTrip(); };
+  $('it-save').onclick=function(){
+    var k = itzCalc(), desc = itz.desc.trim() || 'Itemized bill';
+    if(!k.subtotal) return status('Add at least one item with a price', true);
+    if(k.unassigned) return status('Tap who had each item first', true);
+    var shares = {}; Object.keys(k.share).forEach(function(id){ if(k.share[id]>0) shares[id] = k.share[id]/100; });
+    var btn=this; btn.disabled=true; status('Adding…');
+    rpc('add_expense', {p_code:code, p_description:desc, p_amount:k.total/100, p_category:itz.cat, p_paid_by:itz.paid, p_spent_on:itz.date||null, p_shares:shares})
+      .then(function(){ itz=null; toast('Itemized expense added'); return load(); })
+      .catch(function(e){ btn.disabled=false; status(e.message, true); });
+  };
+}
+
+// ---------- receipt scanning (runs on the phone, nothing uploaded) ----------
+var tessPromise = null;
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(tessPromise) return tessPromise;
+  tessPromise = new Promise(function(res, rej){
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = function(){ res(window.Tesseract); }; s.onerror = function(){ tessPromise=null; rej(new Error('Couldn’t load the scanner — check your connection')); };
+    document.head.appendChild(s);
+  });
+  return tessPromise;
+}
+function prepImage(file){
+  return new Promise(function(res, rej){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var max = 1800, sc = Math.min(1, max/Math.max(img.width, img.height));
+      var cv = document.createElement('canvas'); cv.width = Math.round(img.width*sc); cv.height = Math.round(img.height*sc);
+      var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      var d = cx.getImageData(0,0,cv.width,cv.height), p = d.data;
+      for(var i=0;i<p.length;i+=4){ var g = 0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]; g = Math.max(0, Math.min(255, (g-128)*1.5+140)); p[i]=p[i+1]=p[i+2]=g; }
+      cx.putImageData(d,0,0); URL.revokeObjectURL(url); res(cv);
+    };
+    img.onerror = function(){ rej(new Error('Couldn’t read that photo')); };
+    img.src = url;
+  });
+}
+function parseReceipt(text){
+  var lines = text.split(/\n/).map(function(l){ return l.replace(/\s+/g,' ').trim(); }).filter(Boolean);
+  var items = [], tax = 0, tip = 0, total = null, title = '';
+  var priceRe = /(-?\$?\s?\d{1,4}(?:[.,]\d{2}))\s*[A-Z]?$/;
+  lines.forEach(function(l, idx){
+    var m = l.match(priceRe);
+    if(!m){ if(!title && idx < 4 && /[a-z]{3,}/i.test(l) && !/\d{3}/.test(l)) title = l; return; }
+    var val = parseFloat(m[1].replace(/[$\s]/g,'').replace(',','.'));
+    var name = l.slice(0, m.index).replace(/^\d+\s*[xX@]?\s+/,'').replace(/[.\-_:*]+$/,'').trim();
+    var low = l.toLowerCase();
+    if(/sub\s*-?\s*total|subtl/.test(low)) return;
+    if(/\btax\b|hst|gst|vat/.test(low)){ tax += val; return; }
+    if(/\btip\b|gratuity|service charge/.test(low)){ tip += val; return; }
+    if(/total|balance|amount due|amt due/.test(low)){ if(total===null || val>total) total = val; return; }
+    if(/visa|mastercard|amex|discover|cash|change|card|auth|approval|payment|tender|debit|credit/.test(low)) return;
+    if(!name || !/[a-z]{2,}/i.test(name) || val <= 0 || val > 2000) return;
+    items.push({name: name.slice(0,60), price: val.toFixed(2), who:{}});
+  });
+  return {items:items, tax: tax ? tax.toFixed(2) : '', tip: tip ? tip.toFixed(2) : '', total: total, title: title};
+}
+function scanReceipt(file){
+  itz = newItz(null, {scanMsg:'Reading your receipt… this takes a few seconds.'}); renderTrip();
+  var cardTop = $('itz-card'); if(cardTop) cardTop.scrollIntoView({behavior:'smooth', block:'start'});
+  Promise.all([loadTesseract(), prepImage(file)]).then(function(r){
+    var T = r[0];
+    return T.recognize(r[1], 'eng', {logger:function(m){
+      if(m.status==='recognizing text' && itz){ var n=document.querySelector('#itz-card .note'); if(n) n.textContent='Reading your receipt… '+Math.round(m.progress*100)+'%'; }
+    }});
+  }).then(function(res){
+    if(!itz) return;
+    var p = parseReceipt(res.data.text || '');
+    itz.items = p.items.length ? p.items : [{name:'',price:'',who:{}}];
+    itz.tax = p.tax; if(p.tip){ itz.tipMode='custom'; itz.tipCustom=p.tip; }
+    itz.receiptTotal = p.total; if(p.title && !itz.desc) itz.desc = p.title.slice(0,60);
+    itz.scanMsg = p.items.length ? 'Found '+p.items.length+' item'+(p.items.length===1?'':'s')+'. Check names and prices — scans aren’t perfect — then tap who had what.' : 'Couldn’t pick out items from that photo. Try a flatter, brighter shot, or type them in below.';
+    renderTrip();
+  }).catch(function(e){ if(itz){ itz.scanMsg = e.message || 'Scan failed — type the items in below.'; renderTrip(); } });
+}
+
+function bindTrip(c){
+  $('back').onclick=function(){ view={name:'home'}; data=null; setUrl(null); render(); };
+  function share(){
+    var url = tripLink(code);
+    if(navigator.share){ navigator.share({title:data.trip.name, text:'Split costs for '+data.trip.name, url:url}).catch(function(){}); }
+    else copyText(url, 'Link copied');
+  }
+  $('share-top').onclick=share;
+  $('copy-link').onclick=function(){ copyText(tripLink(code), 'Link copied'); };
+
+  if(itz) bindItemize(); else (function(){
+  $('f-desc').oninput=function(){ form.desc=this.value; };
+  $('f-amt').oninput=function(){ form.amt=this.value; updateHint(); };
+  $('f-cat').onchange=function(){ form.cat=this.value; };
+  $('f-date').onchange=function(){ form.date=this.value; };
+  $('f-paid').onclick=function(e){ var id=e.target.dataset.id; if(!id) return; form.paid=id; renderTrip(); };
+  $('f-mode').onclick=function(e){ var v=e.target.dataset.v; if(!v) return; form.mode=v; renderTrip(); };
+  var who=$('who'); if(who) who.onclick=function(e){ var id=e.target.dataset.id; if(!id) return; form.who[id]=!form.who[id]; renderTrip(); };
+  app.querySelectorAll('.cust').forEach(function(inp){ inp.oninput=function(){ form.custom[inp.dataset.id]=inp.value; updateHint(); }; });
+  function updateHint(){
+    var amt=parseFloat(form.amt)||0;
+    if(form.mode==='custom'){ var s=0; data.members.forEach(function(m){ s+=parseFloat(form.custom[m.id])||0; }); var h=$('custhint'); if(h) h.textContent=money(s)+' of '+money(amt)+' assigned'; }
+    else { var n=data.members.filter(function(m){ return form.who[m.id]; }).length; var hint=app.querySelector('#who + .hint'); if(hint) hint.textContent = n && amt ? money(amt/n)+' each' : 'Tap to choose who it’s for'; }
+  }
+  $('f-add').onclick=function(){
+    var desc=form.desc.trim(), amt=Math.round((parseFloat(form.amt)||0)*100);
+    if(!desc) return status('Add a description', true);
+    if(!(amt>0)) return status('Enter an amount', true);
+    var shares={};
+    if(form.mode==='equal'){
+      var ids=data.members.filter(function(m){ return form.who[m.id]; }).map(function(m){ return m.id; });
+      if(!ids.length) return status('Pick who it’s for', true);
+      var base=Math.floor(amt/ids.length), rem=amt-base*ids.length;
+      ids.forEach(function(id,i){ shares[id]=(base+(i<rem?1:0))/100; });
+    } else {
+      var sum=0; data.members.forEach(function(m){ var v=Math.round((parseFloat(form.custom[m.id])||0)*100); if(v>0){ shares[m.id]=v/100; sum+=v; } });
+      if(sum!==amt) return status('Custom amounts need to add up to '+money(amt/100), true);
+    }
+    var btn=this; btn.disabled=true; status('Adding…');
+    rpc('add_expense', {p_code:code, p_description:desc, p_amount:amt/100, p_category:form.cat, p_paid_by:form.paid, p_spent_on:form.date||null, p_shares:shares})
+      .then(function(){ var keep={paid:form.paid, cat:form.cat}; form=newForm(); form.paid=keep.paid; form.cat=keep.cat; toast('Expense added'); return load(); })
+      .catch(function(e){ btn.disabled=false; status(e.message, true); });
+  };
+  [$('f-desc'),$('f-amt')].forEach(function(el){ el.onkeydown=function(e){ if(e.key==='Enter') $('f-add').click(); }; });
+  $('itz-btn').onclick=function(){ itz=newItz(); renderTrip(); };
+  $('scan-btn').onclick=function(){ $('scan-file').click(); };
+  $('scan-file').onchange=function(){ var f=this.files && this.files[0]; if(f) scanReceipt(f); };
+  })();
+
+  app.querySelectorAll('[data-settle]').forEach(function(b){ b.onclick=function(){
+    var d=c.debts[+b.dataset.settle]; b.disabled=true;
+    act('add_settlement', {p_code:code, p_from:d.from, p_to:d.to, p_amount:d.amount}, 'Marked as paid back');
+  }; });
+  app.querySelectorAll('[data-ask]').forEach(function(b){ b.onclick=function(){ pendingDel=b.dataset.ask; renderTrip(); setTimeout(function(){ if(pendingDel===b.dataset.ask){ pendingDel=null; renderTrip(); } }, 4000); }; });
+  app.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ pendingDel=null; act('delete_expense', {p_code:code, p_id:b.dataset.del}, 'Deleted'); }; });
+  app.querySelectorAll('[data-dels]').forEach(function(b){ b.onclick=function(){ pendingDel=null; act('delete_settlement', {p_code:code, p_id:b.dataset.dels}, 'Deleted'); }; });
+
+  $('s-name').onchange=function(){ var v=this.value.trim(); if(v && v!==data.trip.name) act('rename_trip', {p_code:code, p_name:v}, 'Saved'); };
+  app.querySelectorAll('.s-person').forEach(function(inp){ inp.onchange=function(){ var v=inp.value.trim(); if(v) act('rename_member', {p_code:code, p_id:inp.dataset.id, p_name:v}, 'Saved'); }; });
+  var past=$('s-past'); if(past) past.onchange=function(){ view.includePast=this.checked; };
+  $('s-add').onclick=function(){
+    var v=$('s-new').value.trim(); if(!v) return;
+    var inc=!!view.includePast; this.disabled=true;
+    act('add_member', {p_code:code, p_name:v, p_include_past:inc}, inc ? v+' added and past costs re-split' : v+' added').then(function(){ view.includePast=false; form=null; renderTrip(); });
+  };
+  $('del-trip').onclick=function(){
+    if(pendingDel!=='trip'){ pendingDel='trip'; renderTrip(); return; }
+    rpc('delete_trip', {p_code:code}).then(function(){ forgetTrip(code); toast('Trip deleted'); view={name:'home'}; data=null; setUrl(null); render(); }).catch(function(e){ toast(e.message); });
+  };
+  $('forget-trip').onclick=function(){ forgetTrip(code); view={name:'home'}; data=null; setUrl(null); render(); toast('Removed from your list'); };
+}
+
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible' && view.name==='trip' && code) load().catch(function(){}); });
+
+// ---------- boot ----------
+var startCode = parseCode((location.search.match(/[?&]t=([a-z0-9]+)/i)||[])[1] || '');
+if(startCode) openTrip(startCode); else render();
+
+})();
+</script>
+</body>
+</html>
